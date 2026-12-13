@@ -1,0 +1,311 @@
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Мопс на крыше Сапсана — Космический симулятор</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      background: #0b0f19;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .game-wrapper {
+      width: 1000px;
+      max-width: 98vw;
+      background: #1e272e;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      position: relative;
+    }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #151c24;
+      border-bottom: 2px solid #2f3640;
+    }
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type="range"] {
+      width: 240px;
+      accent-color: #00d8d6;
+      cursor: pointer;
+    }
+    select, button {
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: none;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+    button:active { transform: scale(0.96); }
+    select { background: #2f3640; color: #fff; border: 1px solid #485460; }
+    .btn-shield { background: #3c40c6; color: #fff; min-width: 135px; }
+    .btn-shield.active { background: #00d8d6; color: #1e272e; }
+    .btn-shield.broken { background: #636e72; color: #dfe6e9; cursor: not-allowed; }
+    .btn-tv { background: #05c46b; color: #fff; }
+    .btn-reset { background: #ff3f34; color: #fff; }
+
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1000 / 600;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Экран загрузки */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 15, 25, 0.96);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 20px;
+      text-align: center;
+    }
+    .hidden { display: none !important; }
+    .load-title {
+      font-size: 32px;
+      color: #00d8d6;
+      margin-bottom: 8px;
+      text-shadow: 0 0 15px rgba(0, 216, 214, 0.5);
+    }
+    .load-sub { color: #94a3b8; margin-bottom: 28px; font-size: 14px; letter-spacing: 1px; }
+    .progress-box {
+      width: 480px;
+      max-width: 90%;
+      height: 26px;
+      background: #1e293b;
+      border: 2px solid #475569;
+      border-radius: 13px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #05c46b, #00d8d6);
+      transition: width 0.08s linear;
+    }
+    .btn-start {
+      margin-top: 22px;
+      padding: 14px 34px;
+      font-size: 18px;
+      background: #05c46b;
+      color: #fff;
+      border-radius: 10px;
+      box-shadow: 0 0 20px rgba(5, 196, 107, 0.5);
+    }
+
+    /* Окно ТВ новостей */
+    .tv-modal {
+      position: absolute;
+      inset: 25px 60px;
+      background: #0f172a;
+      border: 3px solid #00d8d6;
+      border-radius: 12px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
+    }
+    .tv-header {
+      background: #dc2626;
+      color: #fff;
+      padding: 10px 16px;
+      font-weight: bold;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .tv-feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .tv-card {
+      background: #1e293b;
+      border-left: 4px solid #00d8d6;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .tv-summary {
+      background: #172033;
+      border: 1px solid #334155;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+
+<div class="game-wrapper">
+  <!-- Верхняя панель -->
+  <div class="top-bar">
+    <div class="control-group">
+      <label for="speedSlider"><strong>Тяга:</strong></label>
+      <input type="range" id="speedSlider" min="0" max="1000" value="0" />
+    </div>
+
+    <div class="control-group">
+      <label for="skinSelect">Скин:</label>
+      <select id="skinSelect"></select>
+    </div>
+
+    <div class="control-group">
+      <button id="shieldBtn" class="btn-shield">🛡️ Щит: ВЫКЛ</button>
+      <button id="tvBtn" class="btn-tv">📺 ТВ Новости</button>
+      <button id="resetBtn" class="btn-reset">🔄 Заново</button>
+    </div>
+  </div>
+
+  <!-- Игровой экран -->
+  <div class="canvas-container">
+    <canvas id="gameCanvas" width="1000" height="600"></canvas>
+
+    <!-- Меню загрузки -->
+    <div id="loadingOverlay" class="overlay">
+      <div class="load-title">🚄 МОПС НА КРЫШЕ САПСАНА 🚀</div>
+      <div class="load-sub">КОСМИЧЕСКИЙ СИМУЛЯТОР СВЕРХСВЕТОВОЙ ПОЕЗДКИ</div>
+      <div class="progress-box">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+      <div id="loadTip">Заправка гипердвигателей Сапсана...</div>
+      <button id="startBtn" class="btn-start hidden">▶ НАЧАТЬ ПОЕЗДКУ</button>
+    </div>
+
+    <!-- Окно ТВ на паузе -->
+    <div id="tvModal" class="tv-modal hidden">
+      <div class="tv-header">
+        <span>📡 КОСМО-ТВ: ЭФИР ДЛЯ ДИСПЕТЧЕРА И ЗЕМЛЯН (ИГРА НА ПАУЗЕ)</span>
+        <button id="closeTvBtn" style="background:#1e293b; color:#fff;">✖ Закрыть</button>
+      </div>
+      <div id="tvFeed" class="tv-feed"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // Элементы интерфейса
+  const speedSlider = document.getElementById('speedSlider');
+  const skinSelect = document.getElementById('skinSelect');
+  const shieldBtn = document.getElementById('shieldBtn');
+  const tvBtn = document.getElementById('tvBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const loadingOverlay = document.getElementById('loadingOverlay');
+  const progressFill = document.getElementById('progressFill');
+  const loadTip = document.getElementById('loadTip');
+  const startBtn = document.getElementById('startBtn');
+  const tvModal = document.getElementById('tvModal');
+  const tvFeed = document.getElementById('tvFeed');
+  const closeTvBtn = document.getElementById('closeTvBtn');
+
+  // Звуковой движок (Web Audio API)
+  let audioCtx = null;
+  function playTone(freq, duration, type = 'sine', vol = 0.08) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  // Скины
+  const defaultSkins = () => ({
+    'Обычный мопс': { color: '#d2b48c', ear: '#4a3728', acc: null, unlocked: true },
+    'Очки пилота': { color: '#d2b48c', ear: '#4a3728', acc: 'goggles', unlocked: true },
+    'Скафандр': { color: '#e0e6ed', ear: '#90a4ae', acc: 'helmet', unlocked: true },
+    'Супергерой': { color: '#d2b48c', ear: '#4a3728', acc: 'cape', unlocked: true },
+    'Инопланетянин (Секрет)': { color: '#55e6c1', ear: '#1b9cfc', acc: 'alien', unlocked: false }
+  });
+
+  // Космические аномалии
+  const ANOMALIES = [
+    { name: 'Встреча с НЛО', type: 'peaceful', icon: '🛸', news: 'СРОЧНО: Мопс на Сапсане поприветствовал инопланетян! Открыт секретный скин!', reward: 'alien_skin' },
+    { name: 'Космический кит', type: 'peaceful', icon: '🐋', news: 'ЭФИР: Гигантский звёздный кит проплыл рядом с поездом. Выносливость восстановлена!', reward: 'stamina' },
+    { name: 'Червоточина удачи', type: 'peaceful', icon: '🌀', news: 'НАУКА: Сапсан прошёл сквозь кротовую нору! Дистанция увеличена!', reward: 'distance' },
+    { name: 'Магнитная буря', type: 'danger', icon: '⚡', news: 'ТРЕВОГА: Мощная магнитная буря на орбите! Щит принял удар на себя.', reward: 'stamina' },
+    { name: 'Солнечная вспышка', type: 'danger', icon: '☀️', news: 'ВНИМАНИЕ: Экстремальная солнечная вспышка! Мопс чудом удержался на крыше.', reward: 'distance' },
+    { name: 'Метеоритный рой', type: 'danger', icon: '☄️', news: 'ОПАСНОСТЬ: Поезд прошил поток метеоритов! Экипаж в порядке.', reward: 'stamina' }
+  ];
+
+  // Игровое состояние
+  let state = {};
+  let stars = Array.from({ length: 95 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * (H - 130),
+    r: 1 + Math.random() * 2.2
+  }));
+  let rainDrops = Array.from({ length: 65 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H
+  }));
+
+  function resetGame(fullReset = true) {
+    if (fullReset) {
+      state.skins = defaultSkins();
+      state.currentSkin = 'Обычный мопс';
+      state.recordDistance = 0;
+    }
+    state.sliderVal = 0;
+    state.speed = 0;
+    state.distance = 0;
+    state.stamina = 100;
+    state.inSpace = false;
+    state.pugFallen = false;
+    state.pugX = 430;
+    state.pugY = 345;
+    state.pugVx = 0;
+    state.pugVy = 0;
+
+    state.gameHour = 7.0; // Утро
+    state.weather = 'Ясно';
+    state.wind = 5;
+    state.humidity = 25;
+    state.cloudOffset = 0;
+    state.cloudsRetreating = false;
+    state.weatherTimer = 0;
